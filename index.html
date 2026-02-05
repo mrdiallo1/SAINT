@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Notre Histoire - Aicha & Amadou</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Montserrat:wght@200;400;600&family=Great+Vibes&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ================= STYLE CSS AVANCÉ ================= */
+        :root {
+            --c-accent: #d4af37; /* Or */
+            --c-rose: #ff5e7e;   /* Rose romantique */
+            --c-dark: #050508;   /* Noir spatial */
+            --font-title: 'Cinzel Decorative', serif;
+            --font-body: 'Montserrat', sans-serif;
+            --font-hand: 'Great Vibes', cursive;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--c-dark);
+            color: #fff;
+            font-family: var(--font-body);
+            overflow: hidden; /* On gère le scroll nous-mêmes */
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Canvas 3D */
+        #webgl-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            outline: none;
+            z-index: 1;
+        }
+
+        /* --- ÉCRAN DE CHARGEMENT --- */
+        #loader {
+            position: fixed;
+            z-index: 9999;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--c-dark);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s ease-out;
+        }
+        .loader-circle {
+            width: 50px; height: 50px;
+            border: 3px solid rgba(212, 175, 55, 0.2);
+            border-top-color: var(--c-accent);
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #start-button {
+            margin-top: 30px;
+            padding: 15px 40px;
+            background: transparent;
+            border: 2px solid var(--c-accent);
+            color: var(--c-accent);
+            font-family: var(--font-title);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            opacity: 0; /* Caché jusqu'à chargement complet */
+        }
+        #start-button:hover {
+            background: var(--c-accent);
+            color: var(--c-dark);
+            box-shadow: 0 0 30px rgba(212, 175, 55, 0.5);
+        }
+
+        /* --- INTERFACE UTILISATEUR (Overlay) --- */
+        .ui-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10;
+            pointer-events: none; /* Laisser passer les clics vers la 3D si besoin */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Indicateur de scroll */
+        .scroll-indicator {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            opacity: 0;
+            transition: opacity 1s;
+        }
+        .mouse-icon {
+            width: 30px; height: 50px;
+            border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 20px;
+            margin: 0 auto 10px;
+            position: relative;
+        }
+        .mouse-wheel {
+            width: 4px; height: 8px;
+            background: white;
+            border-radius: 2px;
+            position: absolute;
+            top: 10px; left: 50%;
+            transform: translateX(-50%);
+            animation: scrollIcon 1.5s infinite;
+        }
+        @keyframes scrollIcon {
+            0% { top: 10px; opacity: 1; }
+            100% { top: 30px; opacity: 0; }
+        }
+
+        /* --- BLOCS DE TEXTE (GLASSMORPHISM) --- */
+        /* Ces blocs apparaîtront par-dessus la 3D */
+        .story-block {
+            position: absolute;
+            padding: 40px;
+            max-width: 500px;
+            width: 85%;
+            
+            /* Effet Verre Dépoli Avancé */
+            background: rgba(20, 20, 30, 0.6);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            
+            opacity: 0;
+            transform: translateY(50px) scale(0.95);
+            transition: all 1s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            pointer-events: auto; /* Réactiver les clics sur le texte */
+        }
+
+        .story-block.active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        /* Typographie dans les blocs */
+        .story-title {
+            font-family: var(--font-title);
+            font-size: 2rem;
+            color: var(--c-accent);
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+        }
+        
+        .story-text {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            font-weight: 300;
+            color: rgba(255,255,255,0.9);
+        }
+
+        .handwritten-accent {
+            font-family: var(--font-hand);
+            font-size: 3rem;
+            color: var(--c-rose);
+            display: block;
+            margin: 20px 0;
+            text-shadow: 0 0 15px rgba(255, 94, 126, 0.4);
+        }
+
+        .separator {
+            height: 2px;
+            width: 100px;
+            background: linear-gradient(to right, transparent, var(--c-accent), transparent);
+            margin: 30px auto;
+        }
+
+        /* BOUTON FINAL */
+        #final-btn {
+            margin-top: 30px;
+            padding: 15px 40px;
+            background: var(--c-rose);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(255, 94, 126, 0.5);
+            animation: pulse 2s infinite;
+            display: none; /* Caché au début */
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 30px rgba(255, 94, 126, 0.5); }
+            50% { transform: scale(1.05); box-shadow: 0 0 50px rgba(255, 94, 126, 0.8); }
+            100% { transform: scale(1); box-shadow: 0 0 30px rgba(255, 94, 126, 0.5); }
+        }
+
+        /* Canvas pour les coeurs finaux */
+        #hearts-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 8888;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <audio id="bgMusic" loop src="musique.mp3"></audio>
+
+    <canvas id="webgl-canvas"></canvas>
+    <canvas id="hearts-canvas"></canvas>
+
+    <div id="loader">
+        <h1 style="font-family: var(--font-title); letter-spacing: 5px; margin-bottom: 20px;">AICHA & AMADOU</h1>
+        <div class="loader-circle"></div>
+        <p style="margin-top: 20px; opacity: 0.6;">Préparation de votre univers...</p>
+        <button id="start-button">Commencer le voyage</button>
+    </div>
+
+    <div class="ui-container">
+        <div class="scroll-indicator" id="scrollIcon">
+            <div class="mouse-icon"><div class="mouse-wheel"></div></div>
+            <p style="font-size: 0.8rem; letter-spacing: 2px;">SCROLLEZ DOUCEMENT</p>
+        </div>
+
+        <div class="story-block" id="block-1">
+            <h2 class="story-title">Une Histoire...</h2>
+            <p class="story-text">Avant de savoir pourquoi tu es ici, laisse-moi te raconter une histoire. Simple en apparence, mais puissante quand on la vit vraiment.</p>
+            <div class="separator"></div>
+            <p class="story-text" style="font-style: italic;">Regarde autour de toi...</p>
+        </div>
+
+        <div class="story-block" id="block-2">
+             <h2 class="story-title">Le Jour J</h2>
+             <p class="story-text">Il y a eu un jour. Pas spécial. Pas prévu. Deux chemins qui se sont croisés sans faire de bruit. Un regard. Un mot.</p>
+             <span class="handwritten-accent">Le début de tout.</span>
+             <p class="story-text">Personne ne savait encore que c'était unique.</p>
+        </div>
+
+         <div class="story-block" id="block-3">
+            <h2 class="story-title">Contre Vents et Marées</h2>
+            <p class="story-text">Nous n'étions pas parfaits. Mais nous étions vrais. Nous avons connu les doutes, les moments fragiles.</p>
+            <p class="story-text">Mais malgré tout, <strong>nous sommes restés</strong>.</p>
+            <div class="separator"></div>
+            <p class="story-text">Parce qu'il y avait ce lien qu'on ne peut ni expliquer, ni forcer.</p>
+       </div>
+
+        <div class="story-block" id="block-4" style="text-align: center;">
+            <h2 class="story-title">La Révélation</h2>
+            <p class="story-text">Cette histoire, c'est la nôtre.</p>
+            <span class="handwritten-accent" style="font-size: 4rem;">Aicha & Amadou</span>
+            <p class="story-text">Je te choisirais encore. Même dans le chaos. Parce que toi, tu es ma certitude.</p>
+            <button id="final-btn">Bonne Saint-Valentin ❤️</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <script>
+        // On attend que la page soit chargée
+        window.addEventListener('load', initWebsite);
+
+        let scene, camera, renderer, stars, pathLine;
+        let progress = 0; // Progression du scroll (0.0 à 1.0)
+        let targetProgress = 0; // Pour lisser le scroll
+        const photoObjects = []; // Pour stocker nos cadres photos 3D
+
+        // --- CONFIGURATION DU CHARGEMENT ---
+        function initWebsite() {
+            const loader = document.getElementById('loader');
+            const startBtn = document.getElementById('start-button');
+            const loaderCircle = document.querySelector('.loader-circle');
+
+            // Simuler un temps de chargement pour la 3D (et laisser le temps aux textures)
+            setTimeout(() => {
+                loaderCircle.style.display = 'none';
+                startBtn.style.opacity = 1;
+                startBtn.addEventListener('click', () => {
+                    // Lancer la musique
+                    document.getElementById('bgMusic').play();
+                    // Cacher le loader
+                    gsap.to(loader, { opacity: 0, duration: 1.5, onComplete: () => loader.style.display = 'none' });
+                    // Montrer l'indicateur de scroll
+                    gsap.to('#scrollIcon', { opacity: 1, delay: 1.5, duration: 1 });
+                    // Démarrer l'expérience
+                    init3DScene();
+                });
+            }, 2000);
+        }
+
+        // --- CŒUR DE L'EXPÉRIENCE 3D ---
+        function init3DScene() {
+            // 1. Initialisation de base Three.js
+            const canvas = document.getElementById('webgl-canvas');
+            scene = new THREE.Scene();
+            // Brouillard pour la profondeur atmosphérique
+            scene.fog = new THREE.FogExp2(0x050508, 0.0015);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Optimisation mobile
+
+            // 2. Lumières
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const pointLight = new THREE.PointLight(0xd4af37, 2, 100);
+            pointLight.position.set(0, 10, 10);
+            scene.add(pointLight);
+
+            // 3. Création de l'environnement (Étoiles)
+            createStarField();
+
+            // 4. Création du Chemin (La trajectoire de la caméra)
+            // Nous définissons des points clés dans l'espace 3D
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0, 0),     // Départ
+                new THREE.Vector3(0, 5, -50),   // Bloc 1
+                new THREE.Vector3(10, 0, -100),  // Photo 1
+                new THREE.Vector3(-15, 10, -150), // Bloc 2
+                new THREE.Vector3(0, -5, -220),  // Photo 2
+                new THREE.Vector3(20, 15, -300), // Bloc 3
+                new THREE.Vector3(0, 2, -380),   // Photo 3
+                new THREE.Vector3(0, 0, -450)    // Final
+            ]);
+            curve.tension = 0.5; // Douceur de la courbe
+
+            // Visualiser le chemin (Optionnel - Ligne subtile dorée)
+            const points = curve.getPoints(200);
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({ color: 0xd4af37, opacity: 0.2, transparent: true });
+            pathLine = new THREE.Line(geometry, material);
+            scene.add(pathLine);
+
+            // 5. Placement des Photos dans l'espace 3D
+            // Le TextureLoader charge les images
+            const textureLoader = new THREE.TextureLoader();
+            
+            // Fonction utilitaire pour créer un cadre photo
+            function createPhotoFrame(imagePath, position, rotationY) {
+                const geometry = new THREE.PlaneGeometry(16, 9); // Ratio 16:9
+                // Chargement asynchrone de la texture
+                textureLoader.load(imagePath, (texture) => {
+                    const material = new THREE.MeshBasicMaterial({
+                        map: texture,
+                        side: THREE.DoubleSide
+                    });
+                    const plane = new THREE.Mesh(geometry, material);
+                    plane.position.copy(position);
+                    // Petite rotation pour le style
+                    plane.rotation.y = rotationY;
+                    plane.rotation.x = Math.random() * 0.2 - 0.1;
+                    
+                    // Ajout d'une bordure dorée
+                    const borderGeom = new THREE.EdgesGeometry(geometry);
+                    const borderMat = new THREE.LineBasicMaterial({ color: 0xd4af37, linewidth: 2 });
+                    const border = new THREE.LineSegments(borderGeom, borderMat);
+                    plane.add(border);
+
+                    scene.add(plane);
+                    photoObjects.push(plane); // On garde une référence pour l'animer plus tard
+                });
+            }
+
+            // Placement des photos aux coordonnées stratégiques du chemin
+            createPhotoFrame('photo1.jpg', new THREE.Vector3(10, 0, -100), -0.3);
+            createPhotoFrame('photo2.jpg', new THREE.Vector3(0, -5, -220), 0.2);
+            createPhotoFrame('photo3.jpg', new THREE.Vector3(0, 2, -380), -0.1);
+
+
+            // 6. Gestion du Scroll (La partie magique)
+            // Nous n'utilisons pas le scroll natif, mais nous écoutons la molette
+            let scrollY = 0;
+            const maxScroll = 5000; // Longueur virtuelle du voyage
+
+            window.addEventListener('wheel', (e) => {
+                // On accumule le scroll
+                scrollY += e.deltaY;
+                // On borne entre 0 et maxScroll
+                scrollY = Math.max(0, Math.min(scrollY, maxScroll));
+                // On convertit en pourcentage (0 à 1)
+                targetProgress = scrollY / maxScroll;
+            });
+
+            // Gestion du tactile pour mobile
+            let touchStartY = 0;
+            window.addEventListener('touchstart', e => touchStartY = e.touches[0].clientY);
+            window.addEventListener('touchmove', e => {
+                const touchY = e.touches[0].clientY;
+                const deltaY = touchStartY - touchY;
+                scrollY += deltaY * 2; // Sensibilité tactile
+                scrollY = Math.max(0, Math.min(scrollY, maxScroll));
+                targetProgress = scrollY / maxScroll;
+                touchStartY = touchY;
+            });
+
+
+            // 7. Boucle d'animation (Tourne 60 fois par seconde)
+            function animate() {
+                requestAnimationFrame(animate);
+
+                // Lissage du scroll (Lerp - Linear Interpolation)
+                // La progression rattrape doucement la cible
+                progress += (targetProgress - progress) * 0.05;
+
+                // Obtenir la position de la caméra sur la courbe basée sur la progression
+                const camPos = curve.getPoint(progress);
+                // Obtenir un point légèrement devant pour que la caméra regarde dans la bonne direction
+                const camLookAt = curve.getPoint(Math.min(progress + 0.01, 1));
+
+                camera.position.copy(camPos);
+                camera.lookAt(camLookAt);
+
+                // Animation des étoiles et des photos (Mouvement subtil)
+                stars.rotation.z += 0.0005;
+                photoObjects.forEach(photo => {
+                    photo.rotation.y += 0.001;
+                });
+
+                // GESTION DES BLOCS DE TEXTE EN FONCTION DE LA PROGRESSION
+                // On cache l'indicateur de scroll dès qu'on commence
+                if (progress > 0.02) gsap.to('#scrollIcon', { opacity: 0 });
+
+                // Bloc 1 : Intro (apparaît entre 5% et 20% du chemin)
+                updateStoryBlock('block-1', progress, 0.05, 0.20);
+                
+                // Bloc 2 : Rencontre (apparaît entre 30% et 45%)
+                updateStoryBlock('block-2', progress, 0.30, 0.45);
+
+                // Bloc 3 : Doutes (apparaît entre 55% et 70%)
+                updateStoryBlock('block-3', progress, 0.55, 0.70);
+
+                // Bloc 4 : Final (apparaît après 85%)
+                updateStoryBlock('block-4', progress, 0.85, 1.1);
+
+                // Afficher le bouton final à la toute fin
+                if(progress > 0.92) {
+                     document.getElementById('final-btn').style.display = 'inline-block';
+                }
+
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+
+        // --- FONCTIONS UTILITAIRES ---
+
+        // Création du champ d'étoiles
+        function createStarField() {
+            const geometry = new THREE.BufferGeometry();
+            const vertices = [];
+            // Création de 5000 étoiles
+            for (let i = 0; i < 5000; i++) {
+                // Position aléatoire dans un grand cube
+                vertices.push(
+                    THREE.MathUtils.randFloatSpread(1000), 
+                    THREE.MathUtils.randFloatSpread(1000),
+                    THREE.MathUtils.randFloatSpread(1000)
+                );
+            }
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            // Matériau des particules (points blancs)
+            const material = new THREE.PointsMaterial({ color: 0xffffff, size: 0.7, transparent: true, opacity: 0.8 });
+            stars = new THREE.Points(geometry, material);
+            scene.add(stars);
+        }
+
+        // Afficher/Cacher les blocs de texte
+        function updateStoryBlock(id, currentProgress, start, end) {
+            const element = document.getElementById(id);
+            // Si la progression actuelle est entre le début et la fin définis pour ce bloc
+            if (currentProgress > start && currentProgress < end) {
+                if (!element.classList.contains('active')) {
+                    element.classList.add('active');
+                }
+            } else {
+                if (element.classList.contains('active')) {
+                    element.classList.remove('active');
+                }
+            }
+        }
+
+        // Gestion du redimensionnement de la fenêtre
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+
+        // ================= ANIMATION FINALE (EXPLOSION DE CŒURS) =================
+        const finalBtn = document.getElementById('final-btn');
+        const heartCanvas = document.getElementById('hearts-canvas');
+        const hCtx = heartCanvas.getContext('2d');
+        
+        heartCanvas.width = window.innerWidth;
+        heartCanvas.height = window.innerHeight;
+        
+        let hearts = [];
+
+        finalBtn.addEventListener('click', () => {
+            finalBtn.innerHTML = "Je t'aime Aicha ❤️";
+            // Lancer l'animation
+            createHeartExplosion();
+            animateHearts();
+            // Petite alerte après quelques secondes
+            setTimeout(() => alert("C'est notre histoire. Joyeuse Saint-Valentin mon amour. - Amadou"), 4000);
+        });
+
+        function createHeartExplosion() {
+            // Créer 300 cœurs
+            for (let i = 0; i < 300; i++) {
+                hearts.push({
+                    x: window.innerWidth / 2,
+                    y: window.innerHeight / 2 + 100, // Part du bas du bloc texte
+                    // Vélocité aléatoire pour l'explosion
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 1) * 15 - 5, // Vers le haut
+                    size: Math.random() * 30 + 10,
+                    color: Math.random() > 0.5 ? '#ff5e7e' : '#d4af37', // Rose ou Or
+                    rotation: Math.random() * Math.PI * 2,
+                    rotationSpeed: (Math.random() - 0.5) * 0.2,
+                    opacity: 1
+                });
+            }
+        }
+
+        function drawHeart(x, y, size, color, rotation, opacity) {
+            hCtx.save();
+            hCtx.globalAlpha = opacity;
+            hCtx.translate(x, y);
+            hCtx.rotate(rotation);
+            hCtx.fillStyle = color;
+            hCtx.beginPath();
+            // Forme de cœur mathématique
+            hCtx.moveTo(0, 0);
+            hCtx.bezierCurveTo(-size / 2, -size / 2, -size, size / 3, 0, size);
+            hCtx.bezierCurveTo(size, size / 3, size / 2, -size / 2, 0, 0);
+            hCtx.fill();
+            hCtx.restore();
+        }
+
+        function animateHearts() {
+            // Nettoyer le canvas
+            hCtx.clearRect(0, 0, heartCanvas.width, heartCanvas.height);
+            
+            let stillAnimating = false;
+            hearts.forEach(heart => {
+                // Appliquer la physique
+                heart.x += heart.vx;
+                heart.y += heart.vy;
+                heart.vy += 0.1; // Gravité
+                heart.rotation += heart.rotationSpeed;
+                heart.opacity -= 0.005; // Disparition lente
+
+                if (heart.opacity > 0) {
+                    drawHeart(heart.x, heart.y, heart.size, heart.color, heart.rotation, heart.opacity);
+                    stillAnimating = true;
+                }
+            });
+
+            if (stillAnimating) {
+                requestAnimationFrame(animateHearts);
+            }
+        }
+
+    </script>
+</body>
+</html>
